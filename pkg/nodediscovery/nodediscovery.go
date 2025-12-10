@@ -587,15 +587,21 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 		// 	nodeResource.Spec.ENI.SecurityGroups = c.ENI.SecurityGroups
 		// }
 
+		log.WithFields(logrus.Fields{
+			"subnetIDsLength": len(c.OCI.SubnetIDs),
+			"subnetIDs":       c.OCI.SubnetIDs,
+		}).Info("DEBUG: Checking OCI SubnetIDs from CNI config")
+
 		if len(c.OCI.SubnetIDs) > 0 {
 			nodeResource.Spec.OCI.SubnetIDs = c.OCI.SubnetIDs
+			log.WithFields(logrus.Fields{
+				"subnetIDs": c.OCI.SubnetIDs,
+			}).Info("Applied OCI SubnetIDs to CiliumNode")
 		}
 
 		if len(c.OCI.SubnetTags) > 0 {
 			nodeResource.Spec.OCI.SubnetTags = c.OCI.SubnetTags
-		}
-
-		if c.OCI.VCNID != "" {
+		}			if c.OCI.VCNID != "" {
 				log.WithFields(logrus.Fields{
 					"vcnIDFromMetadata": vpcID,
 					"vcnIDFromCNIConf":  c.OCI.VCNID,
