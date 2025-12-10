@@ -141,14 +141,15 @@ func (n *Node) CreateInterface(ctx context.Context, allocation *ipam.AllocationA
 	}
 
 	scopedLog.WithField("vcnID", vcnID).Info("Finding best subnet for VNIC allocation")
-	bestSubnet := n.manager.FindSubnet(vcnID, ociSpec.AvailabilityDomain, toAllocate, ociSpec.SubnetTags)
+	bestSubnet := n.manager.FindSubnet(vcnID, ociSpec.AvailabilityDomain, toAllocate, ociSpec.SubnetIDs, ociSpec.SubnetTags)
 	if bestSubnet == nil {
 		return 0,
 			errUnableToFindSubnet,
 			fmt.Errorf(
-				"no matching subnet available for interface creation (VCN=%s AZ=%s SubnetTags=%s)",
+				"no matching subnet available for interface creation (VCN=%s AZ=%s SubnetIDs=%v SubnetTags=%s)",
 				vcnID,
 				ociSpec.AvailabilityDomain,
+				ociSpec.SubnetIDs,
 				ociSpec.SubnetTags,
 			)
 	}

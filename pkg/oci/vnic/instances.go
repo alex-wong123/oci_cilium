@@ -173,9 +173,15 @@ func (m *InstancesManager) UpdateVNIC(instanceID string, eni *vnicTypes.VNIC) {
 	m.instances.Update(instanceID, eniRevision)
 }
 
-// FindSubnet returns the subnet with the fewest available addresses, matching vpc, ad and tags
-func (m *InstancesManager) FindSubnet(vpc, ad string, toAllocate int, subnetTags ipamTypes.Tags) *ipamTypes.Subnet {
+// FindSubnet returns the subnet with the fewest available addresses, matching vpc, ad, subnet IDs and tags
+func (m *InstancesManager) FindSubnet(vpc, ad string, toAllocate int, subnetIDs []string, subnetTags ipamTypes.Tags) *ipamTypes.Subnet {
 	var bestSubnet *ipamTypes.Subnet
+
+	// Build subnet ID whitelist map for fast lookup
+	subnetIDMap := make(map[string]bool)
+	for _, id := range subnetIDs {
+		subnetIDMap[id] = true
+	}
 
 	for _, subnet := range m.ListSubnets() {
 		scopedLog := log.WithFields(logrus.Fields{
@@ -185,6 +191,8 @@ func (m *InstancesManager) FindSubnet(vpc, ad string, toAllocate int, subnetTags
 			"availabilityDomainOfSubnet": subnet.AvailabilityZone,
 			"numIPstoAllocate":           toAllocate,
 			"numIPsAvailableOfSubnet":    subnet.AvailableAddresses,
+			"subnetIDsFilter":            subnetIDs,
+			"subnetID":                   subnet.ID,
 			"tagsFilter":                 subnetTags,
 			"tagsOfSubnet":               subnet.Tags,
 		})
@@ -192,6 +200,15 @@ func (m *InstancesManager) FindSubnet(vpc, ad string, toAllocate int, subnetTags
 		if subnet.VirtualNetworkID != vpc {
 			scopedLog.Info("FindSubnet: skip this subnet due to VCN mismatch")
 			continue
+		}
+
+		// If SubnetIDs are specified, check if this subnet is in the whitelist
+		if len(subnetIDs) > 0 {
+			if !subnetIDMap[subnet.ID] {
+				scopedLog.Info("FindSubnet: skip this subnet - not in subnet-ids whitelist")
+				continue
+			}
+			scopedLog.Info("FindSubnet: subnet matched by subnet-ids whitelist")
 		}
 
 		// if subnet.AvailabilityZone == "" {
@@ -208,9 +225,12 @@ func (m *InstancesManager) FindSubnet(vpc, ad string, toAllocate int, subnetTags
 			continue
 		}
 
-		if !subnet.Tags.Match(subnetTags) {
-			scopedLog.Info("FindSubnet: skip this subnet due to subnet labels mismatch")
-			continue
+		// If SubnetIDs are not specified, check tags (backward compatible)
+		if len(subnetIDs) == 0 {
+			if !subnet.Tags.Match(subnetTags) {
+				scopedLog.Info("FindSubnet: skip this subnet due to subnet labels mismatch")
+				continue
+			}
 		}
 
 		if bestSubnet == nil || bestSubnet.AvailableAddresses > subnet.AvailableAddresses {

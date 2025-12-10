@@ -50,6 +50,13 @@ type OciSpec struct {
 	// +kubebuilder:validation:Optional
 	SubnetTags map[string]string `json:"subnet-tags,omitempty"`
 
+	// SubnetIDs is the list of subnet IDs to use for VNIC and IP allocation.
+	// If specified, only these subnets will be considered (takes precedence over SubnetTags).
+	// Example: ["ocid1.subnet.oc1.ap-singapore-1.aaa...", "ocid1.subnet.oc1.ap-singapore-1.bbb..."]
+	//
+	// +kubebuilder:validation:Optional
+	SubnetIDs []string `json:"subnet-ids,omitempty"`
+
 	// VCNID is the VCN ID to use when allocating VNICs.
 	//
 	// +kubebuilder:validation:Optional
