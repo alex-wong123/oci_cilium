@@ -11,15 +11,21 @@ data:
       "plugins": [
         {
           "type": "cilium-cni",
-          "oci": {
-            "vcn-id": "{{ .Values.oci.VCNID }}",
-            "subnet-tags": {{ .Values.oci.subnetTagsFilter | toJson }}
-          },
           "ipam": {
             "min-allocate": 5,
             "pre-allocate": 5,
             "max-above-watermark": 5
           }
+          {{- if eq .Values.ipam.mode "oci" }}
+          ,"oci": {
+            "vcn-id": "{{ .Values.oci.vcnID }}",
+            {{- if .Values.oci.subnetIDs }}
+            "subnet-ids": {{ .Values.oci.subnetIDs | toJson }}
+            {{- else if .Values.oci.subnetTags }}
+            ,"subnet-tags": {{ .Values.oci.subnetTags | toJson }}
+            {{- end }}
+          }
+          {{- end }}
         }
       ]
     }
