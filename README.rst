@@ -26,4 +26,4 @@ Unit and integration tests have been completed. The software installation packag
 Thanks
 ------
 
-Thank you Arthur Zhao & Hang Cheng for your contribution of original version.
+Thanks to Arthur Zhao & Hang Cheng for your contribution of original version.
