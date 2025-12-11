@@ -140,6 +140,12 @@ spec:
                   shape:
                     description: Shape is the OCI instance type, e.g. "VM.Standard.E5.Flex"
                     type: string
+                  subnet-ids:
+                    description: SubnetIDs is the list of subnet OCIDs to use when evaluating
+                      which subnet to use for the VNIC.
+                    items:
+                      type: string
+                    type: array
                   subnet-tags:
                     additionalProperties:
                       type: string
