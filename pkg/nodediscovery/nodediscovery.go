@@ -557,6 +557,7 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 			}
 		}
 	case ipamOption.IPAMOCI: // add by dw
+		log.Info("DEBUG: Reinitializing nodeResource.Spec.OCI (this will clear all OCI fields)")
 		nodeResource.Spec.OCI = ociTypes.OciSpec{}
 		instanceID, instanceType, availabilityZone, vpcID, err := ociMetadata.GetInstanceMetadata()
 		if err != nil {
@@ -569,6 +570,10 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 
 		nodeResource.Spec.OCI.VCNID = vpcID
 		// nodeResource.Spec.OCI.FirstInterfaceIndex = getInt(defaults.ENIFirstInterfaceIndex)
+
+		log.WithFields(logrus.Fields{
+			"netConfIsNil": n.NetConf == nil,
+		}).Info("DEBUG: Checking if NetConf is available")
 
 		if c := n.NetConf; c != nil {
 			if c.IPAM.MinAllocate != 0 {
