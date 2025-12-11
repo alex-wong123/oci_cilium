@@ -140,7 +140,10 @@ func (n *Node) CreateInterface(ctx context.Context, allocation *ipam.AllocationA
 		n.mutex.RUnlock()
 	}
 
-	scopedLog.WithField("vcnID", vcnID).Info("Finding best subnet for VNIC allocation")
+	scopedLog.WithFields(logrus.Fields{
+		"vcnID":     vcnID,
+		"subnetIDs": ociSpec.SubnetIDs,
+	}).Info("Finding best subnet for VNIC allocation")
 	bestSubnet := n.manager.FindSubnet(vcnID, ociSpec.AvailabilityDomain, toAllocate, ociSpec.SubnetIDs, ociSpec.SubnetTags)
 	if bestSubnet == nil {
 		return 0,
