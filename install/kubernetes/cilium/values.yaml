@@ -362,6 +362,13 @@ oci:
   # -- Enable OCI NPN integration, replace VCNID and subnetTagsFilter with your own ENV
   enabled: false
   VCNID: ocid1.vcn.oc1.eu-frankfurt-1.amaaaaaay5l3z3ya3i6hi5n42zl3vfyj7tilsjqwules5mz7s4zgad2as4pq
+  # -- Subnet IDs to use for OCI IPAM. When specified, only these subnets will be used for VNIC creation.
+  # -- Format: List of OCI subnet OCIDs
+  # -- Example:
+  # -- subnetIDs:
+  # --   - ocid1.subnet.oc1.iad.aaaaaaaanunstijyowi32jjpfb4kihw6frohqazgj6pzhxxklaieyebqbcyq
+  # --   - ocid1.subnet.oc1.iad.aaaaaaaa76gazayv4mmyzbajqi3nitehxltd23rpiiocmmltqynw2f5m7jxq
+  subnetIDs: []
   subnetTagsFilter:
     podSubnet: "xyz"
 

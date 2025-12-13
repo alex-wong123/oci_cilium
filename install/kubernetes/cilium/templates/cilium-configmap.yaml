@@ -458,6 +458,13 @@ data:
   enable-dns-proxy: "true"
   enable-endpoint-routes: "true"
   enable-local-node-route: "false"
+  auto-create-cilium-node-resource: "true"
+{{- if .Values.oci.subnetIDs }}
+  subnet-ids-filter: {{ .Values.oci.subnetIDs | join "," | quote }}
+{{- end }}
+{{- if .Values.oci.subnetTagsFilter }}
+  subnet-tags-filter: {{ .Values.oci.subnetTagsFilter | toRawJson | quote }}
+{{- end }}
 {{- else if .Values.gke.enabled }}
   {{- if ne (.Values.routingMode | default "native") "native" }}
     {{- fail (printf "RoutingMode must be set to native when gke.enabled=true" )}}
