@@ -278,9 +278,16 @@ func (n *Node) ResyncInterfacesAndIPs(ctx context.Context, log *logrus.Entry) (t
 
 			// Build available map from VNIC addresses
 			for _, addr := range vnic.Addresses {
-				// Only add to available pool if it's NOT the primary VNIC's primary IP
-				if !vnic.IsPrimary || addr != vnic.PrimaryIP {
+				// IMPORTANT: Never add any VNIC's primary IP to available pool
+				// Each VNIC's primary IP is used for node communication in that subnet
+				if addr != vnic.PrimaryIP {
 					available[addr] = types.AllocationIP{Resource: vnicID}
+				} else {
+					log.WithFields(logrus.Fields{
+						"vnicID":    vnicID,
+						"primaryIP": addr,
+						"isPrimary": vnic.IsPrimary,
+					}).Debug("Skipping VNIC primary IP from available pool")
 				}
 			}
 		}
@@ -338,16 +345,21 @@ func (n *Node) ResyncInterfacesAndIPs(ctx context.Context, log *logrus.Entry) (t
 			nonPrimaryVNICs++
 		}
 
-		// Add primary IP if available
+		// Add primary IP to tracking list only
 		// Note: We add the primary IP to the vnic.Addresses list for tracking,
-		// but we should NOT make it available for Pod allocation (it's used by the host).
-		// The IPAM allocator will filter this out based on the node's instance IP.
+		// but we should NEVER make it available for Pod allocation.
+		// Each VNIC's primary IP is used by the node for subnet communication,
+		// allocating it to a Pod would break node-level network connectivity.
 		if v.PrivateIp != nil {
-			// Only add to available pool if it's a secondary IP, not the primary VNIC's primary IP
-			if !(*v.IsPrimary) {
-				available[*v.PrivateIp] = types.AllocationIP{Resource: *v.Id}
-			}
+			// IMPORTANT: Do NOT add primary IP to available pool for ANY VNIC (primary or secondary)
+			// The primary IP of each VNIC is used for node communication in that subnet
+			vnic.PrimaryIP = *v.PrivateIp
 			vnic.Addresses = append(vnic.Addresses, *v.PrivateIp)
+			log.WithFields(logrus.Fields{
+				"vnicID":    *v.Id,
+				"primaryIP": *v.PrivateIp,
+				"isPrimary": *v.IsPrimary,
+			}).Debug("VNIC primary IP reserved for node communication, not available for Pod allocation")
 		}
 
 		// Add secondary IPs

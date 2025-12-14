@@ -7,8 +7,8 @@
 **K8s**：v1.28.15
 **containerd**: v2.2.0
 **OS**：Ubuntu 24.04.2 LTS
-**Operator版本**: oci-1213-fix
-**最后更新**: 2025年12月13日
+**Operator版本**: oci-1214-fix
+**最后更新**: 2025年12月14日
 
 ---
 
@@ -1192,9 +1192,52 @@ kubectl exec -n scale-test $POD1 -- ping -c 3 $POD2_IP
 
 **8.5 跨子网连通性注意事项**:
 
-> ⚠️ **重要**: 跨子网通信可能需要额外的 OCI 网络配置
+> ⚠️ **重要**: 跨子网通信**必须**启用 OCI VNIC 的 "Skip Source/Destination Check"！
 
-如果不同子网的 Pod 之间无法通信，请检查：
+**根本原因**：
+Cilium OCI IPAM 使用 native routing 模式。Pod 回复数据包可能从任意 VNIC 发出，而 OCI 默认会验证源 IP 必须属于该 VNIC 子网。
+
+**必须配置 - Skip Source/Destination Check**:
+
+方式 1: OCI 控制台
+1. 登录 OCI Console → Compute → Instances
+2. 选择节点 → Attached VNICs
+3. 对每个 VNIC 点击 "Edit"
+4. 勾选 **"Skip source/destination check"**
+5. 保存
+
+方式 2: OCI CLI
+```bash
+# 为 VNIC 启用 skip source/dest check
+oci network vnic update --vnic-id <vnic-id> --skip-source-dest-check true
+
+# 批量处理所有节点的 VNIC（示例脚本）
+for instance in $(oci compute instance list \
+    --compartment-id $COMPARTMENT_OCID \
+    --lifecycle-state RUNNING \
+    --query 'data[*].id' --raw-output | tr ',' '\n'); do
+    for vnic_id in $(oci compute vnic-attachment list \
+        --compartment-id $COMPARTMENT_OCID \
+        --instance-id $instance \
+        --query 'data[*]."vnic-id"' --raw-output | tr ',' '\n'); do
+        oci network vnic update --vnic-id $vnic_id --skip-source-dest-check true
+    done
+done
+```
+
+方式 3: Terraform（生产环境推荐）
+```hcl
+resource "oci_core_vnic_attachment" "secondary_vnic" {
+  instance_id = oci_core_instance.k8s_node.id
+  
+  create_vnic_details {
+    subnet_id              = var.pod_subnet_id
+    skip_source_dest_check = true  # 关键配置
+  }
+}
+```
+
+**其他检查项**（如果仍不通）:
 
 1. **OCI Security List / NSG 规则**: 确保允许子网间的 ICMP 和必要的 TCP/UDP 流量
    ```bash
@@ -1210,12 +1253,22 @@ kubectl exec -n scale-test $POD1 -- ping -c 3 $POD2_IP
      }]'
    ```
 
-2. **路由表配置**: 确保子网之间有正确的路由
+2. **节点 iptables 规则**: 如果 OS 有默认 REJECT 规则
+   ```bash
+   # 添加允许 Pod 子网通信的规则
+   sudo iptables -I INPUT -s 10.0.5.0/24 -j ACCEPT
+   sudo iptables -I INPUT -s 10.0.6.0/24 -j ACCEPT
+   ```
 
-3. **VLAN Tags (如果使用)**: 确保跨 VLAN 的流量被允许
+3. **陈旧 Policy Routing 规则**: 升级后可能有遗留
+   ```bash
+   # 检查并清理
+   ip rule list | grep "from 10.0"
+   ```
 
-**实际测试结果 (2025年12月验证)**:
--  Pod 通信: 正常 (0% packet loss, avg ~0.3ms)
+**实际测试结果 (2025年12月14日验证)**:
+- ✅ 同子网 Pod 通信: 正常 (0% packet loss)
+- ✅ 跨子网 Pod 通信: 正常 (启用 Skip Source/Dest Check 后)
 
 
 ---
@@ -2016,9 +2069,9 @@ helm history cilium -n kube-system
 
 ---
 
-**文档版本**: 1.1  
+**文档版本**: 2.0  
 **创建时间**: 2025年10月27日  
-**最后更新**: 2025年12月13日 (添加多子网验证测试章节)  
+**最后更新**: 2025年12月14日 (添加跨子网通信排查指南、Skip Source/Dest Check 配置)  
 **维护者**: Oracle SEHUB 
 
 ---
