@@ -282,7 +282,7 @@ EOF
 ```
 
 
-### 8. 卸载Cilium安装
+### 9. 卸载Cilium安装
 ```
 helm uninstall cilium -n kube-system
 kubectl delete ciliumnode --all
