@@ -557,6 +557,7 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 			}
 		}
 	case ipamOption.IPAMOCI: // add by dw
+		log.Info("DEBUG: Reinitializing nodeResource.Spec.OCI (this will clear all OCI fields)")
 		nodeResource.Spec.OCI = ociTypes.OciSpec{}
 		instanceID, instanceType, availabilityZone, vpcID, err := ociMetadata.GetInstanceMetadata()
 		if err != nil {
@@ -569,6 +570,10 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 
 		nodeResource.Spec.OCI.VCNID = vpcID
 		// nodeResource.Spec.OCI.FirstInterfaceIndex = getInt(defaults.ENIFirstInterfaceIndex)
+
+		log.WithFields(logrus.Fields{
+			"netConfIsNil": n.NetConf == nil,
+		}).Info("DEBUG: Checking if NetConf is available")
 
 		if c := n.NetConf; c != nil {
 			if c.IPAM.MinAllocate != 0 {
@@ -587,8 +592,23 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 			// 	nodeResource.Spec.ENI.SecurityGroups = c.ENI.SecurityGroups
 			// }
 
+			log.WithFields(logrus.Fields{
+				"subnetIDsLength": len(c.OCI.SubnetIDs),
+				"subnetIDs":       c.OCI.SubnetIDs,
+			}).Info("DEBUG: Checking OCI SubnetIDs from CNI config")
+
 			if len(c.OCI.SubnetIDs) > 0 {
 				nodeResource.Spec.OCI.SubnetIDs = c.OCI.SubnetIDs
+				log.WithFields(logrus.Fields{
+					"subnetIDs": c.OCI.SubnetIDs,
+				}).Info("Applied OCI SubnetIDs to CiliumNode")
+			}
+
+			if len(c.OCI.SecurityGroups) > 0 {
+				nodeResource.Spec.OCI.SecurityGroups = c.OCI.SecurityGroups
+				log.WithFields(logrus.Fields{
+					"securityGroups": c.OCI.SecurityGroups,
+				}).Info("Applied OCI NSG IDs to CiliumNode")
 			}
 
 			if len(c.OCI.SubnetTags) > 0 {
@@ -596,6 +616,10 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 			}
 
 			if c.OCI.VCNID != "" {
+				log.WithFields(logrus.Fields{
+					"vcnIDFromMetadata": vpcID,
+					"vcnIDFromCNIConf":  c.OCI.VCNID,
+				}).Info("Using the VCN ID from CNI configuration file instead of from OCI metadata")
 				nodeResource.Spec.OCI.VCNID = c.OCI.VCNID
 			}
 
