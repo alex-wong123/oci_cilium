@@ -473,27 +473,45 @@ func (c *OCIClient) GetSecurityGroups(ctx context.Context) (types.SecurityGroupM
 	return nil, nil
 }
 
-func (c *OCIClient) AttachNetworkInterface(ctx context.Context, instanceID, subnetID string) (string, error) {
+func (c *OCIClient) AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string) (string, error) {
+	createDetails := &core.CreateVnicDetails{
+		SubnetId: &subnetID,
+	}
+	if len(nsgIDs) > 0 {
+		createDetails.NsgIds = nsgIDs
+	}
+	log.WithFields(logrus.Fields{
+		"instanceID": instanceID,
+		"subnetID":   subnetID,
+		"nsgIDs":     nsgIDs,
+	}).Info("AttachVnic: creating VNIC and attaching to instance")
+
 	resp, err := c.ComputeClient.AttachVnic(
 		ctx,
 		core.AttachVnicRequest{
 			AttachVnicDetails: core.AttachVnicDetails{
-				CreateVnicDetails: &core.CreateVnicDetails{
-					SubnetId: &subnetID,
-					// AssignPublicIp: common.Bool(false),
-				},
-				InstanceId: &instanceID,
+				CreateVnicDetails: createDetails,
+				InstanceId:        &instanceID,
 			},
 		})
 	if err != nil {
+		log.WithError(err).WithFields(logrus.Fields{
+			"instanceID": instanceID,
+			"subnetID":   subnetID,
+			"nsgIDs":     nsgIDs,
+		}).Error("AttachVnic failed")
 		return "", err
 	}
 
+	log.WithFields(logrus.Fields{
+		"vnicAttachmentID": *resp.Id,
+		"instanceID":       instanceID,
+		"nsgIDs":           nsgIDs,
+	}).Info("AttachVnic successful")
 	return *resp.Id, nil
 }
 
 func (c *OCIClient) WaitVNICAttached(ctx context.Context, vnicAttachmentID string) (*vnicTypes.VNIC, error) {
-	// instanceID := ""
 	vnicID := ""
 
 	if err := wait.ExponentialBackoffWithContext(ctx, maxAttachRetries, func(ctx context.Context) (done bool, err error) {
@@ -505,7 +523,6 @@ func (c *OCIClient) WaitVNICAttached(ctx context.Context, vnicAttachmentID strin
 		}
 
 		if resp.VnicAttachment.LifecycleState == core.VnicAttachmentLifecycleStateAttached {
-			// instanceID = *resp.VnicAttachment.InstanceId
 			vnicID = *resp.VnicAttachment.VnicId
 			return true, nil
 		}
@@ -515,7 +532,6 @@ func (c *OCIClient) WaitVNICAttached(ctx context.Context, vnicAttachmentID strin
 		return nil, err
 	}
 
-	// Parse to IPAM VNIC presentation
 	request := core.GetVnicRequest{
 		VnicId: &vnicID,
 	}
@@ -530,7 +546,20 @@ func (c *OCIClient) WaitVNICAttached(ctx context.Context, vnicAttachmentID strin
 		MAC:       *respVnic.MacAddress,
 		PrimaryIP: *respVnic.PrivateIp,
 		IsPrimary: *respVnic.IsPrimary,
-		// TODO: Addresses: get from OCI
+		Subnet:    vnicTypes.OciSubnet{ID: *respVnic.SubnetId},
+		Addresses: []string{},
+	}
+
+	if respVnic.PrivateIp != nil {
+		vnic.Addresses = append(vnic.Addresses, *respVnic.PrivateIp)
+	}
+
+	if ips, err := c.ListPrivateIPs(ctx, vnicID); err == nil {
+		for _, ip := range ips {
+			if ip.IpAddress != nil {
+				vnic.Addresses = append(vnic.Addresses, *ip.IpAddress)
+			}
+		}
 	}
 
 	if respVnic.DisplayName != nil {
