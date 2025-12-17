@@ -12,13 +12,15 @@ data:
         {
           "type": "cilium-cni",
           "ipam": {
-            "min-allocate": 5,
-            "pre-allocate": 5,
-            "max-above-watermark": 5
+            "min-allocate": {{ .Values.ipam.minAllocate | default 2 }},
+            "pre-allocate": {{ .Values.ipam.preAllocate | default 2 }},
+            "max-allocate": {{ .Values.ipam.maxAllocate | default 32 }},
+            "max-above-watermark": {{ .Values.ipam.maxAboveWatermark | default 2 }}
           }
           {{- if eq .Values.ipam.mode "oci" }}
           ,"oci": {
             "vcn-id": "{{ .Values.oci.vcnID }}",
+            "security-groups": {{ .Values.oci.securityGroups | toJson }},
             {{- if .Values.oci.subnetIDs }}
             "subnet-ids": {{ .Values.oci.subnetIDs | toJson }}
             {{- else if .Values.oci.subnetTags }}
