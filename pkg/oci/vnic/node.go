@@ -160,18 +160,23 @@ func (n *Node) CreateInterface(ctx context.Context, allocation *ipam.AllocationA
 	// 		fmt.Errorf("%s %s", errUnableToGetSecurityGroups, err)
 	// }
 
+	var nsgIDs []string
+	if len(ociSpec.SecurityGroups) > 0 {
+		nsgIDs = ociSpec.SecurityGroups
+	}
+
 	scopedLog = scopedLog.WithFields(logrus.Fields{
-		// "securityGroupIDs": securityGroupIDs,
 		"bestSubnetID": bestSubnet.ID,
 		"toAllocate":   toAllocate,
+		"nsgIDs":       nsgIDs,
 	})
-	scopedLog.Info("No more IPs available, creating+attaching new VNIC")
+	scopedLog.Info("No more IPs available, creating+attaching new VNIC with NSGs")
 
 	instanceID := n.node.InstanceID()
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
 
-	attachmentID, err := n.manager.api.AttachNetworkInterface(ctx, instanceID, bestSubnet.ID)
+	attachmentID, err := n.manager.api.AttachNetworkInterface(ctx, instanceID, bestSubnet.ID, nsgIDs)
 	if err != nil {
 		return 0, errUnableToAttachVNIC, fmt.Errorf("%s %s", errUnableToAttachVNIC, err)
 	}
@@ -196,7 +201,7 @@ func (n *Node) CreateInterface(ctx context.Context, allocation *ipam.AllocationA
 	}
 
 	n.vnics[vnic.ID] = *vnic
-	scopedLog.WithField(fieldVNICID, vnic.ID).Info("Attached VNIC to instance")
+	scopedLog.WithFields(logrus.Fields{fieldVNICID: vnic.ID, "nsgIDs": nsgIDs}).Info("Attached VNIC to instance with NSGs")
 
 	// Add the information of the created VNIC to the instances manager
 	n.manager.UpdateVNIC(instanceID, vnic)
@@ -275,6 +280,9 @@ func (n *Node) ResyncInterfacesAndIPs(ctx context.Context, log *logrus.Entry) (t
 		n.vnics = map[string]vnicTypes.VNIC{}
 		for vnicID, vnic := range n.k8sObj.Status.OCI.VNICs {
 			n.vnics[vnicID] = vnic
+			if vnic.IsPrimary {
+				continue
+			}
 
 			// Build available map from VNIC addresses
 			for _, addr := range vnic.Addresses {
@@ -371,7 +379,9 @@ func (n *Node) ResyncInterfacesAndIPs(ctx context.Context, log *logrus.Entry) (t
 
 			for _, privateIP := range privateIPs {
 				if privateIP.IpAddress != nil {
-					available[*privateIP.IpAddress] = types.AllocationIP{Resource: *v.Id}
+					if !vnic.IsPrimary {
+						available[*privateIP.IpAddress] = types.AllocationIP{Resource: *v.Id}
+					}
 					vnic.Addresses = append(vnic.Addresses, *privateIP.IpAddress)
 				}
 			}
@@ -483,10 +493,9 @@ func (n *Node) PrepareIPAllocation(scopedLog *logrus.Entry) (*ipam.AllocationAct
 		}
 		totalUsedIPs += usedIPsOnVNIC
 
-		// Note: Unlike AWS ENI which skips primary ENI, OCI allows allocating
-		// secondary private IPs to the primary VNIC. This is the recommended
-		// approach for OCI to avoid unnecessary VNIC attachments.
-		// We do NOT skip primary VNIC here.
+		if e.IsPrimary {
+			continue
+		}
 
 		availableOnVNIC := math.IntMax(l.IPv4-len(e.Addresses), 0)
 		if availableOnVNIC <= 0 {
@@ -577,9 +586,9 @@ func (n *Node) PrepareIPRelease(excessIPs int, scopedLog *logrus.Entry) *ipam.Re
 			"isPrimary":    e.IsPrimary,
 		}).Info("Considering VNIC for IP release")
 
-		// Note: For OCI, we can release secondary private IPs from the primary VNIC.
-		// This is different from AWS where primary ENI is typically not managed.
-		// We do NOT skip primary VNIC here.
+		if e.IsPrimary {
+			continue
+		}
 
 		// Count free IP addresses on this VNIC
 		ipsOnVNIC := n.k8sObj.Status.OCI.VNICs[e.ID].Addresses
