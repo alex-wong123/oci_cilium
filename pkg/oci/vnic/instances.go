@@ -18,7 +18,6 @@ import (
 	"context"
 	"time"
 
-	operatorOption "github.com/cilium/cilium/operator/option"
 	"github.com/cilium/cilium/pkg/ipam"
 	ipamTypes "github.com/cilium/cilium/pkg/ipam/types"
 	v2 "github.com/cilium/cilium/pkg/k8s/apis/cilium.io/v2"
@@ -36,7 +35,7 @@ type OCIAPI interface {
 	GetVPC(ctx context.Context, vpcID string) (*ipamTypes.VirtualNetwork, error)
 	ListVCNs(ctx context.Context) (ipamTypes.VirtualNetworkMap, error)
 	GetSecurityGroups(ctx context.Context) (types.SecurityGroupMap, error)
-	AttachNetworkInterface(ctx context.Context, instanceID, eniID string) (string, error)
+	AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string) (string, error)
 	WaitVNICAttached(ctx context.Context, vnicAttachmentID string) (*vnicTypes.VNIC, error)
 	AssignPrivateIPAddresses(ctx context.Context, eniID string, toAllocate int) ([]string, error)
 	UnassignPrivateIPAddresses(ctx context.Context, eniID string, addresses []string) error
@@ -104,42 +103,6 @@ func (m *InstancesManager) Resync(ctx context.Context) time.Time {
 	if err != nil {
 		log.WithError(err).Warning("Unable to retrieve subnets list")
 		return time.Time{}
-	}
-
-	// Apply subnet-ids-filter from operator configuration
-	// This ensures only whitelisted subnets are cached and used for VNIC creation
-	subnetIDsFilter := operatorOption.Config.IPAMSubnetsIDs
-	if len(subnetIDsFilter) > 0 {
-		log.WithField("subnetIDsFilter", subnetIDsFilter).Info("Applying subnet-ids-filter to cached subnets")
-
-		// Build whitelist map for fast lookup
-		whitelistMap := make(map[string]bool)
-		for _, id := range subnetIDsFilter {
-			whitelistMap[id] = true
-		}
-
-		// Filter subnets - only keep those in whitelist
-		filteredSubnets := make(ipamTypes.SubnetMap)
-		for id, subnet := range subnets {
-			if whitelistMap[id] {
-				filteredSubnets[id] = subnet
-				log.WithFields(logrus.Fields{
-					"subnetID":   id,
-					"subnetCIDR": subnet.CIDR.String(),
-				}).Info("Subnet included in whitelist")
-			} else {
-				log.WithFields(logrus.Fields{
-					"subnetID":   id,
-					"subnetCIDR": subnet.CIDR.String(),
-				}).Debug("Subnet excluded by subnet-ids-filter")
-			}
-		}
-		subnets = filteredSubnets
-
-		log.WithFields(logrus.Fields{
-			"totalSubnets": len(filteredSubnets),
-			"filterCount":  len(subnetIDsFilter),
-		}).Info("Subnet filtering applied successfully")
 	}
 
 	// securityGroups, err := m.api.GetSecurityGroups(ctx)
