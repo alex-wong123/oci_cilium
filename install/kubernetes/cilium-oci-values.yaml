@@ -1,0 +1,69 @@
+image:
+  repository: nrt.ocir.io/sehubjapacprod/cilium  # Cilium Agent 镜像仓库
+  tag: 1.15.40  # Agent 镜像版本
+  pullPolicy: Always  # 镜像拉取策略
+
+ipam:
+  mode: oci  # 使用 OCI IPAM 模式，从 OCI 子网直接分配 Pod IP
+  preAllocate: 2  # 每节点至少维持 2 个“空闲可用”的 Pod IP
+  minAllocate: 2  # 引导时的初始分配底座，首次分配时至少准备 2 个 IP
+  maxAllocate: 32  # 每节点持有的 IP 总量上限（空闲+已用）
+  maxAboveWatermark: 2  # 当空闲低于水位时，补充到 preAllocate
+  operator:
+    clusterPoolIPv4PodCIDRList:
+      - "10.0.0.0/16"  # VCN 的 Pod IPv4 CIDR，供 Operator 参考
+
+cni:
+  customConf: true  # 从 ConfigMap 读取 CNI 配置
+  configMap: cilium-cni-config  # CNI 配置的 ConfigMap 名称
+  configMapKey: "05-cilium.conflist"  # 要读取的键（conflist 文件名）
+
+#为 cni-configmap.yaml文件提供传入数据信息
+oci:
+  enabled: true  # 启用 OCI 驱动
+  useInstancePrincipal: true  # 使用实例凭证进行 OCI API 鉴权（生产推荐）
+  vcnID: "ocid1.vcn.oc1.ap-tokyo-1.amaaaaaaak7gbriavunxhbbv3lby7ncoodbwmeysbbyfto4qplhrf6hw7fbq"  # VCN OCID，VNIC/IP 分配所在网络
+  subnetIDs:  # 仅在这些子网中创建 VNIC/分配私有 IP
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaaygaayipbclqfeju3kdgpodvd3xy24n5vv24wvkgmqbgmpu3qpuaa"
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaartez2oubltssvl6lr57pnqhtotxje4pecwqz2zrq6uuxv4bdk5ua"
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaatf64rfptwgaivhiragxndxgxklzsm4vvjqsq6bkjp4o3jdc7aaca"
+  securityGroups: 
+    - "ocid1.networksecuritygroup.oc1.ap-tokyo-1.aaaaaaaabtesxneiamcnqbpbopsk3hnhxpmriixlfm73rywrivshcp2haqla"  # 为新建 VNIC 绑定的 NSG 列表
+  # VNIC management
+  vnicPreAllocationThreshold: 0.8  # 达到该使用率时创建新 VNIC；值越高越保守
+  maxIPsPerVNIC: 32  # 单个 VNIC 可分配的最大私有 IP 数
+
+operator:
+  image:
+    repository: nrt.ocir.io/sehubjapacprod/cilium-operator-oci  # Cilium Operator 镜像仓库
+    tag: 1.15.40  # Operator 镜像版本
+    pullPolicy: Always  # 镜像拉取策略
+  replicas: 1  # Operator 副本数
+
+  # ⚠️ CRITICAL: Must configure extraArgs (2/2)
+  extraArgs:
+    - --oci-vcn-id=ocid1.vcn.oc1.ap-tokyo-1.amaaaaaaak7gbriavunxhbbv3lby7ncoodbwmeysbbyfto4qplhrf6hw7fbq  # 指定 VCN OCID，Operator 进行子网/VNIC 管理
+    - --oci-use-instance-principal=true  # 使用实例凭证进行 OCI API 鉴权
+
+# Monitoring (optional but recommended)
+prometheus:
+  enabled: true  # 启用 Prometheus 指标暴露
+
+hubble:
+  enabled: true  # 启用 Hubble 可观测性
+  listenAddress: ":4245"  # Hubble 监听地址
+  metrics:
+    enabled:  # 启用的指标类型列表（示例）
+      - dns
+      - drop
+      - tcp
+      - flow
+      - port-distribution
+      - icmp
+      - http
+  relay:
+    enabled: true  # 启用 Hubble Relay（聚合/转发 Hubble 数据）
+    metricsServer:
+      enabled: true  # 暴露 Relay 的 Prometheus 指标
+  ui:
+    enabled: true  # 启用 Hubble UI
