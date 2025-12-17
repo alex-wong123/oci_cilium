@@ -279,6 +279,7 @@ spec:
     app: nginx-test
 EOF
 
+```
 
 
 ### 8. 卸载Cilium安装
