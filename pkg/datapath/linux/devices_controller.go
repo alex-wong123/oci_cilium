@@ -6,12 +6,15 @@
 package linux
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
 	"net/netip"
 	"slices"
 	"strings"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/sirupsen/logrus"
 	"github.com/vishvananda/netlink"
@@ -23,14 +26,20 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 
+	"github.com/cilium/cilium/pkg/cidr"
 	"github.com/cilium/cilium/pkg/datapath/linux/probes"
 	"github.com/cilium/cilium/pkg/datapath/tables"
 	"github.com/cilium/cilium/pkg/defaults"
 	"github.com/cilium/cilium/pkg/hive/cell"
 	"github.com/cilium/cilium/pkg/inctimer"
 	"github.com/cilium/cilium/pkg/ip"
+	ipamOption "github.com/cilium/cilium/pkg/ipam/option"
+	k8sclient "github.com/cilium/cilium/pkg/k8s/client"
 	"github.com/cilium/cilium/pkg/logging/logfields"
+	nodeTypes "github.com/cilium/cilium/pkg/node/types"
+	"github.com/cilium/cilium/pkg/option"
 	"github.com/cilium/cilium/pkg/statedb"
+	"github.com/cilium/cilium/pkg/sysctl"
 	"github.com/cilium/cilium/pkg/time"
 )
 
@@ -91,6 +100,7 @@ type devicesControllerParams struct {
 
 	Config      DevicesConfig
 	Log         logrus.FieldLogger
+	Clientset   k8sclient.Clientset
 	DB          *statedb.DB
 	DeviceTable statedb.RWTable[*tables.Device]
 	RouteTable  statedb.RWTable[*tables.Route]
@@ -147,6 +157,7 @@ func (dc *devicesController) Start(startCtx cell.HookContext) error {
 	ctx, dc.cancel = context.WithCancel(context.Background())
 
 	go dc.run(ctx)
+	go dc.reconciler(ctx)
 
 	// Wait until the initial population of the tables has finished
 	// successfully or the start has been aborted.
@@ -461,6 +472,7 @@ func (dc *devicesController) processBatch(txn statedb.WriteTxn, batch map[int][]
 					dc.deadLinkIndexes.Delete(d.Index)
 					deviceDeleted = false
 					populateFromLink(d, u.Link)
+					dc.configureOCIForLink(u.Link)
 				}
 				deviceUpdated = true
 			}
@@ -500,6 +512,112 @@ func (dc *devicesController) processBatch(txn statedb.WriteTxn, batch map[int][]
 	if !before.Equal(after) {
 		dc.log.WithField(logfields.Devices, after.UnsortedList()).Info("Devices changed")
 	}
+}
+
+func (dc *devicesController) reconciler(ctx context.Context) {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			dc.reconcileOCI()
+		}
+	}
+}
+
+func (dc *devicesController) reconcileOCI() {
+	links, err := netlink.LinkList()
+	if err != nil {
+		return
+	}
+	for _, l := range links {
+		dc.configureOCIForLink(l)
+	}
+}
+
+func (dc *devicesController) configureOCIForLink(link netlink.Link) {
+	if !option.Config.EnableIPv4 {
+		return
+	}
+	if option.Config.IPAM != ipamOption.IPAMOCI {
+		return
+	}
+	mac := link.Attrs().HardwareAddr.String()
+	if mac == "" {
+		return
+	}
+	cn, err := dc.params.Clientset.CiliumV2().CiliumNodes().Get(context.TODO(), nodeTypes.GetName(), metav1.GetOptions{})
+	if err != nil || cn == nil {
+		return
+	}
+	var primaryIP string
+	var cidrStr string
+	linkMACStr := link.Attrs().HardwareAddr.String()
+	linkMACLower := strings.ToLower(linkMACStr)
+	for _, v := range cn.Status.OCI.VNICs {
+		if v.MAC != "" {
+			vnicMACLower := strings.ToLower(v.MAC)
+			if vnicMACLower == linkMACLower {
+				primaryIP = v.PrimaryIP
+				cidrStr = v.Subnet.CIDR
+				break
+			}
+			if parsed, err := net.ParseMAC(v.MAC); err == nil && bytes.Equal(parsed, link.Attrs().HardwareAddr) {
+				primaryIP = v.PrimaryIP
+				cidrStr = v.Subnet.CIDR
+				break
+			}
+		}
+	}
+	if primaryIP == "" || cidrStr == "" {
+		return
+	}
+	addrs, err := netlink.AddrList(link, netlink.FAMILY_V4)
+	if err == nil {
+		for _, a := range addrs {
+			if a.IPNet != nil && a.IPNet.IP.String() == primaryIP {
+				return
+			}
+		}
+	}
+	parsedCIDR, err := cidr.ParseCIDR(cidrStr)
+	if err != nil || parsedCIDR == nil || parsedCIDR.IPNet == nil {
+		return
+	}
+	ipAddr := net.ParseIP(primaryIP)
+	if ipAddr == nil {
+		return
+	}
+	// Normalize MAC comparison to avoid case mismatch
+	if linkMACLower != strings.ToLower(mac) {
+		linkMAC := link.Attrs().HardwareAddr
+		vnicMACParsed, perr := net.ParseMAC(mac)
+		if perr != nil || !bytes.Equal(linkMAC, vnicMACParsed) {
+			return
+		}
+	}
+	addr := &netlink.Addr{IPNet: &net.IPNet{IP: ipAddr, Mask: parsedCIDR.IPNet.Mask}}
+	_ = netlink.AddrReplace(link, addr)
+	_ = netlink.LinkSetUp(link)
+	_ = sysctl.Write("net.ipv4.conf."+link.Attrs().Name+".rp_filter", "0")
+	gw := make(net.IP, len(parsedCIDR.IPNet.IP))
+	copy(gw, parsedCIDR.IPNet.IP)
+	for i := len(gw) - 1; i >= 0; i-- {
+		gw[i]++
+		if gw[i] > 0 {
+			break
+		}
+	}
+	tableID := link.Attrs().Index + 100
+	rule := netlink.NewRule()
+	rule.Src = &net.IPNet{IP: ipAddr, Mask: net.CIDRMask(32, 32)}
+	rule.Table = tableID
+	rule.Priority = 2000
+	_ = netlink.RuleAdd(rule)
+	route := &netlink.Route{LinkIndex: link.Attrs().Index, Gw: gw, Table: tableID}
+	_ = netlink.RouteReplace(route)
 }
 
 const (
