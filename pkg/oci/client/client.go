@@ -92,6 +92,7 @@ func (c *OCIClient) GetVnicAttachments(ctx context.Context, compartmentID string
 			Id:         *item.Id,
 			VnicId:     *item.VnicId,
 			InstanceId: *item.InstanceId,
+			LifecycleState: string(item.LifecycleState),
 		}
 		if item.DisplayName != nil {
 			attachment.DisplayName = *item.DisplayName
@@ -548,6 +549,16 @@ func (c *OCIClient) WaitVNICAttached(ctx context.Context, vnicAttachmentID strin
 		IsPrimary: *respVnic.IsPrimary,
 		Subnet:    vnicTypes.OciSubnet{ID: *respVnic.SubnetId},
 		Addresses: []string{},
+	}
+
+	// Populate Subnet CIDR for immediate consumption by agents
+	if respVnic.SubnetId != nil {
+		subnetResp, err := c.VirtualNetworkClient.GetSubnet(ctx, core.GetSubnetRequest{
+			SubnetId: respVnic.SubnetId,
+		})
+		if err == nil && subnetResp.Subnet.CidrBlock != nil {
+			vnic.Subnet.CIDR = *subnetResp.Subnet.CidrBlock
+		}
 	}
 
 	if respVnic.PrivateIp != nil {
