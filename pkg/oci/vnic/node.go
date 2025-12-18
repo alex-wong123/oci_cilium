@@ -88,7 +88,31 @@ func (n *Node) PopulateStatusFields(resource *v2.CiliumNode) {
 		func(instanceID, interfaceID string, rev ipamTypes.InterfaceRevision) error {
 			v, ok := rev.Resource.(*vnicTypes.VNIC)
 			if ok {
-				resource.Status.OCI.VNICs[interfaceID] = *v.DeepCopy()
+				newV := *v.DeepCopy()
+				if prev, exists := resource.Status.OCI.VNICs[interfaceID]; exists {
+					if newV.MAC == "" {
+						newV.MAC = prev.MAC
+					}
+					if newV.PrimaryIP == "" {
+						newV.PrimaryIP = prev.PrimaryIP
+					}
+					if newV.Subnet.CIDR == "" {
+						newV.Subnet.CIDR = prev.Subnet.CIDR
+					}
+				} else if n.k8sObj != nil {
+					if pv, ok := n.k8sObj.Status.OCI.VNICs[interfaceID]; ok {
+						if newV.MAC == "" {
+							newV.MAC = pv.MAC
+						}
+						if newV.PrimaryIP == "" {
+							newV.PrimaryIP = pv.PrimaryIP
+						}
+						if newV.Subnet.CIDR == "" {
+							newV.Subnet.CIDR = pv.Subnet.CIDR
+						}
+					}
+				}
+				resource.Status.OCI.VNICs[interfaceID] = newV
 			}
 			return nil
 		})
