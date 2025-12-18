@@ -43,7 +43,15 @@ type VnicAttachment struct {
 
 	// DisplayName is the display name of the VNIC attachment
 	DisplayName string
+
+	// LifecycleState is the lifecycle state of the VNIC attachment
+	LifecycleState string
 }
+
+const (
+	// LifecycleStateAttached is the state when the VNIC is attached
+	LifecycleStateAttached = "ATTACHED"
+)
 
 // Vnic represents an OCI VNIC
 type Vnic struct {
