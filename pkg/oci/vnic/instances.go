@@ -309,9 +309,14 @@ func (m *InstancesManager) InstanceSync(ctx context.Context, instanceID string) 
 			continue
 		}
 
+		if va.LifecycleState != types.LifecycleStateAttached {
+			continue
+		}
+
+		log.WithField("vnicID", va.VnicId).Info("InstanceSync: calling GetVnic")
 		v, err := m.api.GetVnic(ctx, va.VnicId)
 		if err != nil {
-			log.WithError(err).Warning("Unable to get VNIC details")
+			log.WithError(err).WithField("vnicID", va.VnicId).Warning("Unable to get VNIC details")
 			continue
 		}
 
