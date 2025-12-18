@@ -1,6 +1,6 @@
 image:
   repository: nrt.ocir.io/sehubjapacprod/cilium  # Cilium Agent 镜像仓库
-  tag: 1.15.40  # Agent 镜像版本
+  tag: 1.15.60  # Agent 镜像版本
   pullPolicy: Always  # 镜像拉取策略
 
 ipam:
@@ -36,7 +36,7 @@ oci:
 operator:
   image:
     repository: nrt.ocir.io/sehubjapacprod/cilium-operator-oci  # Cilium Operator 镜像仓库
-    tag: 1.15.40  # Operator 镜像版本
+    tag: 1.15.60  # Operator 镜像版本
     pullPolicy: Always  # 镜像拉取策略
   replicas: 1  # Operator 副本数
 
@@ -44,6 +44,15 @@ operator:
   extraArgs:
     - --oci-vcn-id=ocid1.vcn.oc1.ap-tokyo-1.amaaaaaaak7gbriavunxhbbv3lby7ncoodbwmeysbbyfto4qplhrf6hw7fbq  # 指定 VCN OCID，Operator 进行子网/VNIC 管理
     - --oci-use-instance-principal=true  # 使用实例凭证进行 OCI API 鉴权
+
+# 网络与 eBPF 配置
+# tunnel: disabled: 启用OCI原生路由模式，性能更优。
+# kubeProxyReplacement: strict: 使用eBPF完全替代kube-proxy，提供更高效的服务路由。
+# k8sServiceHost/Port: 指向Kubernetes API Server的地址和端口。
+tunnel: disabled
+kubeProxyReplacement: strict
+k8sServiceHost: "10.0.4.9"
+k8sServicePort: 6443
 
 # Monitoring (optional but recommended)
 prometheus:
