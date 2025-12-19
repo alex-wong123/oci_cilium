@@ -20,6 +20,7 @@ data:
           {{- if eq .Values.ipam.mode "oci" }}
           ,"oci": {
             "vcn-id": "{{ .Values.oci.vcnID }}",
+            "skip-source-dest-check": {{ .Values.oci.skipSourceDestCheck | default true }},
             "security-groups": {{ .Values.oci.securityGroups | toJson }},
             {{- if .Values.oci.subnetIDs }}
             "subnet-ids": {{ .Values.oci.subnetIDs | toJson }}

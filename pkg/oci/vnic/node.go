@@ -200,7 +200,7 @@ func (n *Node) CreateInterface(ctx context.Context, allocation *ipam.AllocationA
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
 
-	attachmentID, err := n.manager.api.AttachNetworkInterface(ctx, instanceID, bestSubnet.ID, nsgIDs)
+	attachmentID, err := n.manager.api.AttachNetworkInterface(ctx, instanceID, bestSubnet.ID, nsgIDs, ociSpec.SkipSourceDestCheck)
 	if err != nil {
 		return 0, errUnableToAttachVNIC, fmt.Errorf("%s %s", errUnableToAttachVNIC, err)
 	}

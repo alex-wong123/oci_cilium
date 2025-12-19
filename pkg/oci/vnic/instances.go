@@ -35,7 +35,7 @@ type OCIAPI interface {
 	GetVPC(ctx context.Context, vpcID string) (*ipamTypes.VirtualNetwork, error)
 	ListVCNs(ctx context.Context) (ipamTypes.VirtualNetworkMap, error)
 	GetSecurityGroups(ctx context.Context) (types.SecurityGroupMap, error)
-	AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string) (string, error)
+	AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string, skipSourceDestCheck *bool) (string, error)
 	WaitVNICAttached(ctx context.Context, vnicAttachmentID string) (*vnicTypes.VNIC, error)
 	AssignPrivateIPAddresses(ctx context.Context, eniID string, toAllocate int) ([]string, error)
 	UnassignPrivateIPAddresses(ctx context.Context, eniID string, addresses []string) error

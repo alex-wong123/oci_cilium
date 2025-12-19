@@ -1,13 +1,9 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  creationTimestamp: "2025-10-20T04:29:05Z"
-  generation: 1
   labels:
     io.cilium.k8s.crd.schema.version: 1.28.1
   name: ciliumnodes.cilium.io
-  resourceVersion: "100572"
-  uid: 285f0047-7760-47f4-acb9-91429db8300a
 spec:
   conversion:
     strategy: None

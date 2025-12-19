@@ -624,6 +624,12 @@ func (n *NodeDiscovery) mutateNodeResource(nodeResource *ciliumv2.CiliumNode, ln
 			}
 
 			// nodeResource.Spec.OCI.DeleteOnTermination = c.OCI.DeleteOnTermination
+			if c.OCI.SkipSourceDestCheck != nil {
+				log.WithField("SkipSourceDestCheck", *c.OCI.SkipSourceDestCheck).Info("DEBUG: Copying SkipSourceDestCheck from NetConf to CiliumNode")
+				nodeResource.Spec.OCI.SkipSourceDestCheck = c.OCI.SkipSourceDestCheck
+			} else {
+				log.Info("DEBUG: NetConf SkipSourceDestCheck is nil")
+			}
 		}
 
 		nodeResource.Spec.InstanceID = instanceID

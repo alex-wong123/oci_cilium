@@ -474,9 +474,10 @@ func (c *OCIClient) GetSecurityGroups(ctx context.Context) (types.SecurityGroupM
 	return nil, nil
 }
 
-func (c *OCIClient) AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string) (string, error) {
+func (c *OCIClient) AttachNetworkInterface(ctx context.Context, instanceID, subnetID string, nsgIDs []string, skipSourceDestCheck *bool) (string, error) {
 	createDetails := &core.CreateVnicDetails{
-		SubnetId: &subnetID,
+		SubnetId:            &subnetID,
+		SkipSourceDestCheck: skipSourceDestCheck,
 	}
 	if len(nsgIDs) > 0 {
 		createDetails.NsgIds = nsgIDs

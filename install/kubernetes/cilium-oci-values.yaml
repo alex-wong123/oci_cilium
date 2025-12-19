@@ -1,6 +1,6 @@
 image:
   repository: nrt.ocir.io/sehubjapacprod/cilium  # Cilium Agent 镜像仓库
-  tag: 1.15.60  # Agent 镜像版本
+  tag: 1.15.61  # Agent 镜像版本
   pullPolicy: Always  # 镜像拉取策略
 
 ipam:
@@ -22,11 +22,12 @@ cni:
 oci:
   enabled: true  # 启用 OCI 驱动
   useInstancePrincipal: true  # 使用实例凭证进行 OCI API 鉴权（生产推荐）
+  skipSourceDestCheck: true # 是否跳过源/目标检查 
   vcnID: "ocid1.vcn.oc1.ap-tokyo-1.amaaaaaaak7gbriavunxhbbv3lby7ncoodbwmeysbbyfto4qplhrf6hw7fbq"  # VCN OCID，VNIC/IP 分配所在网络
   subnetIDs:  # 仅在这些子网中创建 VNIC/分配私有 IP
-    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaaygaayipbclqfeju3kdgpodvd3xy24n5vv24wvkgmqbgmpu3qpuaa"
-    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaartez2oubltssvl6lr57pnqhtotxje4pecwqz2zrq6uuxv4bdk5ua"
-    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaatf64rfptwgaivhiragxndxgxklzsm4vvjqsq6bkjp4o3jdc7aaca"
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaawemmvxzlxsbkd2kx6pane47hytire2b5ogxjjduje5g2kw3jghlq"
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaawweqnrg6yfu3wvcvcjkkvjlipk6rqi3cvxaicfaok36fslwqc75q"
+    - "ocid1.subnet.oc1.ap-tokyo-1.aaaaaaaaizwpbggpw5nr3dho4ka3edmim4svokjhmyvw3fvixi5pj56cxmna"
   securityGroups: 
     - "ocid1.networksecuritygroup.oc1.ap-tokyo-1.aaaaaaaabtesxneiamcnqbpbopsk3hnhxpmriixlfm73rywrivshcp2haqla"  # 为新建 VNIC 绑定的 NSG 列表
   # VNIC management
@@ -36,7 +37,7 @@ oci:
 operator:
   image:
     repository: nrt.ocir.io/sehubjapacprod/cilium-operator-oci  # Cilium Operator 镜像仓库
-    tag: 1.15.60  # Operator 镜像版本
+    tag: 1.15.61  # Operator 镜像版本
     pullPolicy: Always  # 镜像拉取策略
   replicas: 1  # Operator 副本数
 

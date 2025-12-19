@@ -72,6 +72,12 @@ type OciSpec struct {
 	//
 	// +kubebuilder:validation:Optional
 	// CIDRBlock string `json:"cidr-block,omitempty"`
+
+	// SkipSourceDestCheck Whether the source/destination check is disabled on the VNIC.
+	// Defaults to `false`, which means the check is performed.
+	//
+	// +kubebuilder:validation:Optional
+	SkipSourceDestCheck *bool `json:"skip-source-dest-check,omitempty"`
 }
 
 const (

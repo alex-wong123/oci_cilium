@@ -155,6 +155,9 @@ spec:
                   vcn-id:
                     description: VCNID is the VCN ID to use when allocating VNICs.
                     type: string
+                  skip-source-dest-check:
+                    description: SkipSourceDestCheck Whether the source/destination check is disabled on the VNIC.
+                    type: boolean
                 type: object
               encryption:
                 description: Encryption is the encryption configuration of the node.

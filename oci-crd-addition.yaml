@@ -25,4 +25,7 @@
                   availability-domain:
                     description: AvailabilityDomain is the availability domain to use when allocating VNICs.
                     type: string
+                  skip-source-dest-check:
+                    description: SkipSourceDestCheck Whether the source/destination check is disabled on the VNIC.
+                    type: boolean
                 type: object

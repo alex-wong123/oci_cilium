@@ -41,6 +41,11 @@ func (in *OciSpec) DeepCopyInto(out *OciSpec) {
 			(*out)[key] = val
 		}
 	}
+	if in.SkipSourceDestCheck != nil {
+		in, out := &in.SkipSourceDestCheck, &out.SkipSourceDestCheck
+		*out = new(bool)
+		**out = **in
+	}
 	return
 }
 
