@@ -1,13 +1,13 @@
 image:
   repository: nrt.ocir.io/sehubjapacprod/cilium  # Cilium Agent 镜像仓库
-  tag: 1.15.61  # Agent 镜像版本
+  tag: 1.15.62  # Agent 镜像版本
   pullPolicy: Always  # 镜像拉取策略
 
 ipam:
   mode: oci  # 使用 OCI IPAM 模式，从 OCI 子网直接分配 Pod IP
   preAllocate: 2  # 每节点至少维持 2 个“空闲可用”的 Pod IP
   minAllocate: 2  # 引导时的初始分配底座，首次分配时至少准备 2 个 IP
-  maxAllocate: 32  # 每节点持有的 IP 总量上限（空闲+已用）
+  maxAllocate: 64  # 每节点持有的 IP 总量上限（空闲+已用）
   maxAboveWatermark: 2  # 当空闲低于水位时，补充到 preAllocate
   operator:
     clusterPoolIPv4PodCIDRList:
@@ -37,7 +37,7 @@ oci:
 operator:
   image:
     repository: nrt.ocir.io/sehubjapacprod/cilium-operator-oci  # Cilium Operator 镜像仓库
-    tag: 1.15.61  # Operator 镜像版本
+    tag: 1.15.62  # Operator 镜像版本
     pullPolicy: Always  # 镜像拉取策略
   replicas: 1  # Operator 副本数
 

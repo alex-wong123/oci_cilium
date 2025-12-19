@@ -983,6 +983,19 @@ data:
   ipam: {{ $ipam | quote }}
 {{- end }}
 
+{{- if .Values.ipam.preAllocate }}
+  ipam-pre-allocate: {{ .Values.ipam.preAllocate | quote }}
+{{- end }}
+{{- if .Values.ipam.minAllocate }}
+  ipam-min-allocate: {{ .Values.ipam.minAllocate | quote }}
+{{- end }}
+{{- if .Values.ipam.maxAllocate }}
+  ipam-max-allocate: {{ .Values.ipam.maxAllocate | quote }}
+{{- end }}
+{{- if .Values.ipam.maxAboveWatermark }}
+  ipam-max-above-watermark: {{ .Values.ipam.maxAboveWatermark | quote }}
+{{- end }}
+
 {{- if .Values.ipam.ciliumNodeUpdateRate }}
   ipam-cilium-node-update-rate: {{ include "validateDuration" .Values.ipam.ciliumNodeUpdateRate | quote }}
 {{- end }}

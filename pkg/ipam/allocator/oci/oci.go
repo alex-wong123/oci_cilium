@@ -120,7 +120,7 @@ func (a *AllocatorOCI) Start(ctx context.Context, getterUpdater ipam.CiliumNodeG
 
 	mgr := vnic.NewInstancesManager(a.client)
 	nodeManager, err := ipam.NewNodeManager(mgr, getterUpdater, iMetrics,
-		operatorOption.Config.ParallelAllocWorkers, false, false)
+		operatorOption.Config.ParallelAllocWorkers, true, false)
 	if err != nil {
 		return nil, fmt.Errorf("unable to initialize OCI node manager: %w", err)
 	}
