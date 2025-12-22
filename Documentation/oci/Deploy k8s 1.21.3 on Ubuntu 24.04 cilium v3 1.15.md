@@ -194,6 +194,8 @@ sudo docker push nrt.ocir.io/sehubjapacprod/cilium-operator-oci:1.15.0
 ### 8. 部署cilium
 
 ```
+# Cilium KubeProxyReplacement模式会取代kube-proxy, 删除kube-proxy (Cilium将接管)
+kubectl delete daemonset kube-proxy -n kube-system
 
 # 在OCI 控制台上为POD Subnet 添加 tag , 可选， 也可以通过指定subnetIDs 告诉cilium使用哪些子网
   namespace: None(freeform tag)
@@ -216,6 +218,15 @@ helm install cilium ./oci_cilium/install/kubernetes/cilium \
   --values ./oci_cilium/install/kubernetes/cilium-oci-values.yaml
 
 
+#安装 hubble
+helm upgrade cilium ./oci_cilium/install/kubernetes/cilium \
+   --namespace kube-system \
+   --values ./oci_cilium/install/kubernetes/cilium-oci-values.yaml \
+   --set hubble.enabled=true \
+   --set hubble.relay.enabled=true \
+   --set hubble.ui.enabled=true \
+   --set hubble.ui.service.type=NodePort \
+   --set hubble.ui.service.nodePort=31200
 
 #获取主节点 cilium node 
 [opc@cilium-oke-client oke_clium_deploy]$ k get cn 
