@@ -5,10 +5,10 @@ image:
 
 ipam:
   mode: oci  # 使用 OCI IPAM 模式，从 OCI 子网直接分配 Pod IP
-  preAllocate: 2  # 每节点至少维持 2 个“空闲可用”的 Pod IP
-  minAllocate: 2  # 引导时的初始分配底座，首次分配时至少准备 2 个 IP
+  preAllocate: 5  # 每节点至少维持 2 个“空闲可用”的 Pod IP
+  minAllocate: 5  # 引导时的初始分配底座，首次分配时至少准备 2 个 IP
   maxAllocate: 64  # 每节点持有的 IP 总量上限（空闲+已用）
-  maxAboveWatermark: 2  # 当空闲低于水位时，补充到 preAllocate
+  maxAboveWatermark: 5  # 当空闲低于水位时，补充到 preAllocate
   operator:
     clusterPoolIPv4PodCIDRList:
       - "10.0.0.0/16"  # VCN 的 Pod IPv4 CIDR，供 Operator 参考
@@ -59,21 +59,3 @@ k8sServicePort: 6443
 prometheus:
   enabled: true  # 启用 Prometheus 指标暴露
 
-hubble:
-  enabled: true  # 启用 Hubble 可观测性
-  listenAddress: ":4245"  # Hubble 监听地址
-  metrics:
-    enabled:  # 启用的指标类型列表（示例）
-      - dns
-      - drop
-      - tcp
-      - flow
-      - port-distribution
-      - icmp
-      - http
-  relay:
-    enabled: true  # 启用 Hubble Relay（聚合/转发 Hubble 数据）
-    metricsServer:
-      enabled: true  # 暴露 Relay 的 Prometheus 指标
-  ui:
-    enabled: true  # 启用 Hubble UI
