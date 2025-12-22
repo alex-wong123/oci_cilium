@@ -64,7 +64,32 @@ sudo reboot
 sudo modprobe veth
 ```
 
+#### 6 配置IAM权限
 
+
+# 步骤1: 创建Dynamic Group
+# 登录OCI控制台 → Identity → Dynamic Groups → Create Dynamic Group
+# 名称: cilium-k8s-nodes
+# 规则:
+instance.compartment.id = '$COMPARTMENT_OCID'
+
+# 步骤2: 创建Policy
+# 登录OCI控制台 → Identity → Policies → Create Policy
+# 名称: cilium-oci-ipam-policy
+# 在Compartment下添加以下Policy Statements:
+
+```
+Allow dynamic-group cilium-k8s-nodes to manage vnics in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to manage vnic-attachments in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to use subnets in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to use private-ips in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to use network-security-groups in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to read instances in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to inspect vcns in compartment <YOUR_COMPARTMENT_NAME>
+Allow dynamic-group cilium-k8s-nodes to read virtual-network-family in compartment <YOUR_COMPARTMENT_NAME>
+
+
+```
 
 ##########################################################
 
