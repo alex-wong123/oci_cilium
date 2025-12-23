@@ -64,7 +64,18 @@ sudo reboot
 sudo modprobe veth
 ```
 
-## 6 配置IAM权限
+### 6 在各个节点上 修改 /var/lib/kubelet/kubeadm-flags.env
+```
+替换 registry.aliyuncs.com/google_containers/pause:3.4.1 
+为
+  registry.k8s.io/pause:3.4.1
+
+重启服务 ：
+  systemctl restart containerd
+  systemctl restart kubelet
+```
+
+## 7 配置IAM权限
 
 ### 步骤1: 创建Dynamic Group
 登录OCI控制台 → Identity → Dynamic Groups → Create Dynamic Group
