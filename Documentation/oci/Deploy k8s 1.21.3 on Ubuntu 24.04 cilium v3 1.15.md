@@ -64,16 +64,6 @@ sudo reboot
 sudo modprobe veth
 ```
 
-### 6 在各个节点上 修改 /var/lib/kubelet/kubeadm-flags.env
-```
-替换 registry.aliyuncs.com/google_containers/pause:3.4.1 
-为
-  registry.k8s.io/pause:3.4.1
-
-重启服务 ：
-  systemctl restart containerd
-  systemctl restart kubelet
-```
 
 ## 7 配置IAM权限
 
@@ -156,6 +146,19 @@ sudo chown $(id -u):$(id -g) $HOME/.kube/config
 sudo kubeadm join 10.0.1.191:6443 --token zxajxx.xxxx \
         --discovery-token-ca-cert-hash sha256:xxx0274589e964cb9d536a774b8e47cxx \
         --ignore-preflight-errors=all
+```
+
+### 4.1 在各个节点上 修改 /var/lib/kubelet/kubeadm-flags.env
+```
+替换 
+  KUBELET_KUBEADM_ARGS="--network-plugin=cni --pod-infra-container-image=registry.aliyuncs.com/google_containers/pause:3.4.1"
+为
+  KUBELET_KUBEADM_ARGS="--network-plugin=cni --pod-infra-container-image=registry.k8s.io/pause:3.4.1"
+  
+
+重启服务 ：
+  sudo systemctl restart containerd
+  sudo systemctl restart kubelet
 ```
 
 ### 5. 查看集群状态
